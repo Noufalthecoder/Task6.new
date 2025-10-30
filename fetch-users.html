@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fetch Users — Example</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,#071025 0%, #071226 100%);color:#e6eef6;padding:28px}
+    .app{max-width:960px;margin:0 auto}
+    h1{margin:0 0 16px;font-size:22px}
+    .controls{display:flex;gap:8px;align-items:center;margin-bottom:16px}
+    button{background:var(--accent);border:0;padding:8px 12px;border-radius:8px;color:#042029;font-weight:600;cursor:pointer}
+    button[disabled]{opacity:.6;cursor:not-allowed}
+    .status{color:var(--muted);font-size:14px}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .name{font-weight:700;font-size:16px;margin-bottom:6px}
+    .email{color:var(--accent);font-weight:600;margin-bottom:8px}
+    .addr{color:var(--muted);font-size:13px}
+
+    .error{background:#3b0f0f;color:#ffdede;padding:10px;border-radius:10px}
+    .loader{width:18px;height:18px;border-radius:50%;border:3px solid rgba(255,255,255,0.08);border-left-color:var(--accent);animation:spin .8s linear infinite;display:inline-block;vertical-align:middle;margin-right:8px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Users from JSONPlaceholder</h1>
+    <div class="controls">
+      <button id="reloadBtn">Reload users</button>
+      <div class="status" id="status">Ready</div>
+    </div>
+
+    <div id="output" class="grid" aria-live="polite"></div>
+
+    <div id="message" role="status" style="margin-top:12px"></div>
+
+    <footer>
+      Tip: To test network error, turn off your internet and click <strong>Reload users</strong> — the page will show a helpful error message.
+    </footer>
+  </div>
+
+  <script>
+    const API = 'https://jsonplaceholder.typicode.com/users';
+    const output = document.getElementById('output');
+    const statusEl = document.getElementById('status');
+    const messageEl = document.getElementById('message');
+    const reloadBtn = document.getElementById('reloadBtn');
+
+    // Render helpers
+    function setStatus(text, busy = false) {
+      statusEl.textContent = text;
+      reloadBtn.disabled = busy;
+      if (busy) {
+        statusEl.prepend(createLoader());
+      } else {
+        const loader = statusEl.querySelector('.loader');
+        if (loader) loader.remove();
+      }
+    }
+
+    function createLoader(){
+      const d = document.createElement('span');
+      d.className = 'loader';
+      return d;
+    }
+
+    function showError(text){
+      messageEl.innerHTML = `<div class="error">${text}</div>`;
+    }
+
+    function clearMessage(){ messageEl.textContent = '' }
+
+    function renderUsers(users){
+      output.innerHTML = '';
+      users.forEach(u => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const name = document.createElement('div'); name.className = 'name'; name.textContent = u.name;
+        const email = document.createElement('div'); email.className = 'email'; email.textContent = u.email;
+        const addr = document.createElement('div'); addr.className = 'addr';
+        const a = u.address || {};
+        addr.textContent = `${a.street || ''} ${a.suite || ''}, ${a.city || ''} — ${a.zipcode || ''}`.replace(/^\s+|\s+,/g, '');
+        card.append(name, email, addr);
+        output.appendChild(card);
+      });
+    }
+
+    // Main fetch function
+    async function fetchUsers(){
+      // Quick offline check
+      if (!navigator.onLine) {
+        setStatus('Offline', false);
+        showError('You appear to be offline. Please re-enable network and click Reload.');
+        return;
+      }
+
+      setStatus('Loading users...', true);
+      clearMessage();
+
+      try{
+        const res = await fetch(API);
+        // check http status
+        if (!res.ok) throw new Error(`Server returned ${res.status} ${res.statusText}`);
+        const data = await res.json();
+        // ensure array
+        if (!Array.isArray(data)) throw new Error('Unexpected response format');
+        renderUsers(data);
+        setStatus(`Loaded ${data.length} users`, false);
+      } catch (err){
+        console.error(err);
+        setStatus('Error', false);
+        showError('Failed to load users — ' + (err.message || 'unknown error'));
+      }
+    }
+
+    // initial load
+    fetchUsers();
+
+    // reload button
+    reloadBtn.addEventListener('click', fetchUsers);
+
+    // Optional: update status when network changes
+    window.addEventListener('online', () => { setStatus('Back online — click Reload', false) });
+    window.addEventListener('offline', () => { setStatus('Offline', false); showError('You went offline.') });
+  </script>
+</body>
+</html>
